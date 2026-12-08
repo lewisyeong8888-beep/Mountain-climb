@@ -9,10 +9,37 @@
 </head>
 <body>
   <main>
-    <h1>My App</h1>
-    <p class="tagline">Built at the Computhink AI Coding Camp.</p>
+    <h1 class="screen-title">MY SCREEN SKETCH</h1>
 
-    <!-- Your app goes here. Build it one Must at a time with Copilot. -->
+    <section class="climb-card" aria-label="Mountain climbing timer">
+      <div class="game-board">
+        <svg class="mountain" viewBox="0 0 800 500" role="img" aria-label="Side-profile mountain">
+          <path class="mountain-rock" d="M0 500 L0 430 L55 420 L116 402 L174 376 L232 364 L292 322 L348 302 L402 252 L452 204 L500 132 L558 62 L622 152 L658 220 L704 292 L755 374 L800 420 L800 500 Z"></path>
+          <path class="mountain-snow" d="M558 62 L622 152 L596 136 L578 150 L558 132 L539 164 L520 148 L500 132 Z"></path>
+          <path class="mountain-snow" d="M402 252 L452 204 L500 132 L520 148 L504 156 L486 188 L466 178 L448 220 Z"></path>
+          <path class="mountain-shade" d="M558 62 L622 152 L658 220 L704 292 L755 374 L800 420 L800 500 L720 500 L672 400 L630 318 L600 224 Z"></path>
+          <path class="trail" d="M32 470 C92 452 145 410 205 382 C274 350 314 308 352 286 C394 260 421 214 452 182 C482 150 500 112 526 74 C542 50 552 38 558 62"></path>
+        </svg>
+      </div>
+
+      <aside class="control-panel">
+        <div class="side-card timer-card">
+          <p class="panel-label">Set time</p>
+          <p id="timer" class="timer" aria-live="polite">25:00</p>
+          <div class="time-fields">
+            <label class="time-label" for="time-input">
+              Minutes
+              <input id="time-input" type="number" min="0" max="180" value="25">
+            </label>
+            <label class="time-label" for="seconds-input">
+              Seconds
+              <input id="seconds-input" type="number" min="0" max="59" value="0">
+            </label>
+          </div>
+          <button id="start-button" type="button">Start climb</button>
+        </div>
+      </aside>
+    </section>
   </main>
 
   <script src="script.js"></script>

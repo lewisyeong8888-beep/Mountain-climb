@@ -7,25 +7,169 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.5;
-  color: #1f2933;
-  background: #f5f7fa;
+  color: #111827;
+  background: #e7edf3;
 }
 
 main {
-  max-width: 720px;
+  max-width: 1060px;
   margin: 0 auto;
   padding: 24px 16px;
 }
 
-h1 {
-  margin: 0 0 4px;
-  font-size: 2rem;
-  color: #12355b;
+.screen-title {
+  margin: 0 0 10px;
+  font-family: "Comic Sans MS", "Bradley Hand", cursive;
+  font-size: 1.25rem;
+  text-transform: uppercase;
 }
 
-.tagline {
-  margin: 0 0 24px;
-  color: #52606d;
+.climb-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 14px;
+  align-items: stretch;
+  padding: 14px;
+  border: 3px solid #111827;
+  background: #fffdf7;
+}
+
+.game-board {
+  position: relative;
+  height: 520px;
+  overflow: hidden;
+  border: 3px solid #111827;
+  background: #f9fcff;
+}
+
+.mountain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mountain-rock {
+  fill: #f3f4f6;
+  stroke: #111827;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.mountain-snow {
+  fill: #ffffff;
+  stroke: #111827;
+  stroke-width: 2;
+}
+
+.mountain-shade {
+  fill: #52525b;
+  opacity: 0.28;
+}
+
+.trail {
+  fill: none;
+  stroke: #111827;
+  stroke-width: 4;
+}
+
+.sketch-text {
+  fill: #111827;
+  font-family: "Comic Sans MS", "Bradley Hand", cursive;
+  font-size: 18px;
+  text-align: center;
+}
+
+.sketch-text.small {
+  font-size: 15px;
+}
+
+.control-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 520px;
+}
+
+.side-card {
+  border: 3px solid #111827;
+  background: #ffffff;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.timer-card {
+  flex: 1;
+  padding: 12px 10px;
+}
+
+.timer {
+  margin: 8px 0;
+  font-size: 2rem;
+  font-weight: 900;
+}
+
+.time-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.panel-label {
+  margin: 0;
+  font-weight: 800;
+}
+
+.time-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.time-label input {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid #111827;
+  border-radius: 10px;
+  font: inherit;
+  text-align: center;
+}
+
+button {
+  min-height: 48px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 3px solid #111827;
+  border-radius: 18px;
+  background: #7c3aed;
+  color: #ffffff;
+  font-family: "Comic Sans MS", "Bradley Hand", cursive;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #94a3b8;
+  cursor: default;
+}
+
+
+@media (max-width: 600px) {
+  .climb-card {
+    grid-template-columns: 1fr;
+  }
+
+  .game-board {
+    height: 420px;
+  }
+
+  .control-panel {
+    min-height: 0;
+  }
 }
