@@ -41,7 +41,7 @@ main {
   height: 520px;
   overflow: hidden;
   border: 3px solid #111827;
-  background: #f9fcff;
+  background: linear-gradient(180deg, #5db2ef 0%, #c4eaff 70%, #e8f7ff 100%);
 }
 
 .mountain {
@@ -51,39 +51,340 @@ main {
   height: 100%;
 }
 
+.sky-clouds {
+  fill: #ffffff;
+  opacity: 0.82;
+  filter: url("#soft-cloud");
+}
+
+.distant-range {
+  stroke: none;
+}
+
+.far-range {
+  fill: #a9c6d9;
+  opacity: 0.65;
+}
+
+.near-range {
+  fill: #87abc2;
+  opacity: 0.72;
+}
+
+.pine-trees {
+  stroke: none;
+}
+
+.pine-leaves {
+  fill: #244e45;
+}
+
+.pine-highlight {
+  fill: #568170;
+  opacity: 0.8;
+}
+
+.pine-trunk {
+  fill: #594637;
+}
+
 .mountain-rock {
-  fill: #f3f4f6;
-  stroke: #111827;
-  stroke-width: 3;
+  fill: none;
+  stroke: #38239a;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.mountain-fill {
+  fill: url("#mountain-rock-gradient");
+}
+
+.cliff-face {
+  stroke: none;
+}
+
+.cliff-face-light {
+  fill: #8197a1;
+  opacity: 0.84;
+}
+
+.cliff-face-mid {
+  fill: #4c6676;
+  opacity: 0.88;
+}
+
+.cliff-face-shadow {
+  fill: #263d4d;
+  opacity: 0.9;
+}
+
+.cliff-face-dark {
+  fill: #1b2d3e;
+  opacity: 0.92;
+}
+
+.cliff-face-highlight {
+  fill: #a4b4ba;
+  opacity: 0.7;
+}
+
+.rock-grain {
+  fill: url("#rock-grain");
+  opacity: 0.32;
+}
+
+.rock-grain-lines {
+  fill: none;
+  stroke: #172a3a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.mountain-strata,
+.mountain-scree {
+  fill: none;
+  stroke: #1b2e3e;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.mountain-snow {
-  fill: #ffffff;
-  stroke: #111827;
+.mountain-strata {
   stroke-width: 2;
+  opacity: 0.42;
 }
 
-.mountain-shade {
-  fill: #52525b;
-  opacity: 0.28;
+.mountain-scree {
+  stroke-width: 2.4;
+  opacity: 0.6;
 }
 
-.trail {
+.mountain-scree-highlight {
   fill: none;
-  stroke: #111827;
+  stroke: #b6c4c7;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.48;
+}
+
+.snow-shadow {
+  fill: #78909c;
+  opacity: 0.95;
+}
+
+.snow-cap {
+  fill: #f5fbff;
+  stroke: #d6e5ec;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.snow-field {
+  fill: #e7f2f6;
+  stroke: #c6d9e2;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+
+.peak-flag {
+  fill: #38239a;
+  stroke: #38239a;
   stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.sketch-text {
-  fill: #111827;
-  font-family: "Comic Sans MS", "Bradley Hand", cursive;
-  font-size: 18px;
-  text-align: center;
+.fireworks {
+  display: none;
 }
 
-.sketch-text.small {
-  font-size: 15px;
+.fireworks.show {
+  display: initial;
+}
+
+.firework-rocket {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: rocket-launch 2.1s ease-out infinite;
+}
+
+.rocket-red,
+.burst-red {
+  stroke: #ff1744;
+}
+
+.burst-red {
+  color: #ff1744;
+}
+
+.rocket-gold,
+.burst-gold {
+  stroke: #ffd600;
+}
+
+.burst-gold {
+  color: #ffd600;
+}
+
+.rocket-cyan,
+.burst-cyan {
+  stroke: #00e5ff;
+}
+
+.burst-cyan {
+  color: #00e5ff;
+}
+
+.firework-burst {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: scale(0.15);
+  animation: firework-burst-pop 2.1s ease-out infinite;
+}
+
+.firework-rocket,
+.firework-burst {
+  animation-play-state: paused;
+}
+
+.fireworks.show .firework-rocket,
+.fireworks.show .firework-burst {
+  animation-play-state: running;
+}
+
+.firework-burst circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.burst-red {
+  color: #ff1744;
+}
+
+.burst-gold,
+.rocket-gold {
+  animation-delay: 0.7s;
+}
+
+.burst-cyan,
+.rocket-cyan {
+  animation-delay: 1.4s;
+}
+
+.climber {
+  fill: #fffdf8;
+  stroke: #38239a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.climber.is-climbing .climber-motion {
+  animation: climbing-bob 0.45s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.celebration-arm {
+  display: none;
+}
+
+.climber.is-celebrating .climber-motion {
+  animation: summit-jump 0.8s ease-in-out infinite;
+}
+
+.climber.is-celebrating .climber-arm-right {
+  display: none;
+}
+
+.climber.is-celebrating .celebration-arm {
+  display: initial;
+}
+
+.climber.is-celebrating .fist-high {
+  animation: fist-high 0.8s steps(1, end) infinite;
+}
+
+.climber.is-celebrating .fist-pump {
+  animation: fist-pump 0.8s steps(1, end) infinite;
+}
+
+@keyframes climbing-bob {
+  to {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes summit-jump {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-18px);
+  }
+  65% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes rocket-launch {
+  0%, 10% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  42% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  48%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes firework-burst-pop {
+  0%, 38% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  46% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  62%, 100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@keyframes fist-high {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes fist-pump {
+  0%, 49% {
+    opacity: 0;
+  }
+  50%, 100% {
+    opacity: 1;
+  }
 }
 
 .control-panel {
@@ -109,6 +410,13 @@ main {
   margin: 8px 0;
   font-size: 2rem;
   font-weight: 900;
+}
+
+.climb-status {
+  min-height: 24px;
+  margin: 0 0 8px;
+  color: #38239a;
+  font-weight: 800;
 }
 
 .time-fields {
