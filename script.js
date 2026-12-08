@@ -1,5 +1,7 @@
 const TIME_KEY = "mountain-climb-minutes";
 const SECONDS_KEY = "mountain-climb-seconds";
+const WATER_BREAK_MS = 10 * 1000;
+const WATER_BREAK_ROUTE_INDEXES = [7, 17];
 const CLIMB_ROUTE = [
   { x: 35, y: 470 },
   { x: 82, y: 458 },
@@ -41,9 +43,13 @@ const sprite = document.querySelector("#sprite");
 const fireworks = document.querySelector("#fireworks");
 
 let timerId = null;
+let waterBreakTimeoutId = null;
+let waterBreakCountdownId = null;
 let sessionLength = 25 * 60 * 1000;
 let remainingTime = sessionLength;
 let lastTickAt = null;
+let nextWaterBreakIndex = 0;
+let waterBreakEndsAt = null;
 
 function getRouteLength() {
   return CLIMB_ROUTE.slice(1).reduce((length, point, index) => {
@@ -52,7 +58,15 @@ function getRouteLength() {
   }, 0);
 }
 
+function getDistanceToRouteIndex(routeIndex) {
+  return CLIMB_ROUTE.slice(1, routeIndex + 1).reduce((length, point, index) => {
+    const previous = CLIMB_ROUTE[index];
+    return length + Math.hypot(point.x - previous.x, point.y - previous.y);
+  }, 0);
+}
+
 const climbRouteLength = getRouteLength();
+const waterBreakDistances = WATER_BREAK_ROUTE_INDEXES.map(getDistanceToRouteIndex);
 
 function formatTime(milliseconds) {
   const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
@@ -90,8 +104,14 @@ function updateTimer() {
 
 function stopSession() {
   clearInterval(timerId);
+  clearInterval(waterBreakCountdownId);
+  clearTimeout(waterBreakTimeoutId);
   timerId = null;
+  waterBreakCountdownId = null;
+  waterBreakTimeoutId = null;
+  waterBreakEndsAt = null;
   lastTickAt = null;
+  sprite.classList.remove("is-resting");
   sprite.classList.remove("is-climbing");
   startButton.disabled = false;
   startButton.textContent = "Start climb";
@@ -106,19 +126,66 @@ function finishClimb() {
   climbStatus.textContent = "Summit reached!";
 }
 
+function updateWaterBreakCountdown() {
+  const secondsLeft = Math.max(0, Math.ceil((waterBreakEndsAt - Date.now()) / 1000));
+  climbStatus.textContent = `Water break! Take a sip: ${secondsLeft}`;
+}
+
+function resumeClimb() {
+  clearInterval(waterBreakCountdownId);
+  waterBreakCountdownId = null;
+  waterBreakTimeoutId = null;
+  waterBreakEndsAt = null;
+  sprite.classList.remove("is-resting");
+  sprite.classList.add("is-climbing");
+  climbStatus.textContent = "";
+  lastTickAt = Date.now();
+  timerId = setInterval(tick, 250);
+}
+
+function startWaterBreak() {
+  clearInterval(timerId);
+  timerId = null;
+  lastTickAt = null;
+  waterBreakEndsAt = Date.now() + WATER_BREAK_MS;
+  nextWaterBreakIndex += 1;
+  sprite.classList.remove("is-climbing");
+  sprite.classList.add("is-resting");
+  updateWaterBreakCountdown();
+  waterBreakCountdownId = setInterval(updateWaterBreakCountdown, 250);
+  waterBreakTimeoutId = setTimeout(resumeClimb, WATER_BREAK_MS);
+}
+
 function tick() {
+  if (waterBreakEndsAt !== null) {
+    return;
+  }
+
   const now = Date.now();
   remainingTime = Math.max(0, remainingTime - (now - lastTickAt));
   lastTickAt = now;
   updateTimer();
 
+  if (remainingTime <= 0) {
+    positionSprite(climbRouteLength);
+    finishClimb();
+    return;
+  }
+
   const progress = 1 - remainingTime / sessionLength;
   const distance = (0.05 + progress * 0.95) * climbRouteLength;
-  positionSprite(distance);
 
-  if (remainingTime <= 0) {
-    finishClimb();
+  if (nextWaterBreakIndex < waterBreakDistances.length
+      && distance >= waterBreakDistances[nextWaterBreakIndex]) {
+    const breakProgress = (waterBreakDistances[nextWaterBreakIndex] / climbRouteLength - 0.05) / 0.95;
+    remainingTime = sessionLength * (1 - breakProgress);
+    updateTimer();
+    positionSprite(waterBreakDistances[nextWaterBreakIndex]);
+    startWaterBreak();
+    return;
   }
+
+  positionSprite(distance);
 }
 
 function startSession() {
@@ -141,8 +208,10 @@ function startSession() {
     ? totalMilliseconds
     : 1000;
   remainingTime = sessionLength;
+  nextWaterBreakIndex = 0;
   lastTickAt = Date.now();
   sprite.classList.remove("is-celebrating");
+  sprite.classList.remove("is-resting");
   fireworks.classList.remove("show");
   positionSprite(0);
   climbStatus.textContent = "";

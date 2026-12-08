@@ -294,6 +294,35 @@ main {
   transform-origin: center bottom;
 }
 
+.climber.is-resting .climber-motion {
+  animation: resting-breathe 1s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.drinking-animation {
+  display: none;
+}
+
+.climber.is-resting .climber-arm-right {
+  display: none;
+}
+
+.climber.is-resting .drinking-animation {
+  display: initial;
+}
+
+.drinking-arm {
+  fill: none;
+}
+
+.water-bottle {
+  fill: #42c7e8;
+  stroke: #176f91;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
 .celebration-arm {
   display: none;
 }
@@ -321,6 +350,12 @@ main {
 @keyframes climbing-bob {
   to {
     transform: translateY(-4px);
+  }
+}
+
+@keyframes resting-breathe {
+  to {
+    transform: translateY(-2px);
   }
 }
 
