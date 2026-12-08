@@ -53,6 +53,7 @@ const endBreakButton = document.querySelector("#end-break-button");
 const currentStreakText = document.querySelector("#current-streak");
 const longestStreakText = document.querySelector("#longest-streak");
 const streakFreezesText = document.querySelector("#streak-freezes");
+const streakFreezeLabel = document.querySelector("#streak-freeze-label");
 const freezeDescription = document.querySelector("#freeze-description");
 const weeklyCalendar = document.querySelector("#weekly-calendar");
 const sprite = document.querySelector("#sprite");
@@ -290,8 +291,9 @@ function renderStreak() {
   currentStreakText.textContent = String(getCurrentStreak(todayKey));
   longestStreakText.textContent = String(streakData.longestStreak);
   streakFreezesText.textContent = String(streakData.streakFreezes);
+  streakFreezeLabel.textContent = streakData.streakFreezes === 1 ? "freeze" : "freezes";
   freezeDescription.textContent = streakData.streakFreezes > 0
-    ? "A freeze automatically protects one missed day."
+    ? "Automatically protects one missed day. After using it, study 7 days to earn another."
     : `Earn one after ${FREEZE_EARNED_EVERY_STUDY_DAYS - streakData.freezeProgress} more study days.`;
   renderWeeklyCalendar(todayKey);
 }
