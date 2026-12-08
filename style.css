@@ -281,70 +281,67 @@ main {
 }
 
 .climber {
-  fill: #fffdf8;
-  stroke: #38239a;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  transition: transform 250ms linear;
+}
+
+.climber-motion {
+  animation: resting-breathe 2.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center bottom;
 }
 
 .climber.is-climbing .climber-motion {
-  animation: climbing-bob 0.45s ease-in-out infinite alternate;
-  transform-box: fill-box;
-  transform-origin: center bottom;
+  animation: climbing-bob 0.65s ease-in-out infinite alternate;
 }
 
-.climber.is-resting .climber-motion {
-  animation: resting-breathe 1s ease-in-out infinite alternate;
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-
-.drinking-animation {
+.campsite {
   display: none;
 }
 
-.climber.is-resting .climber-arm-right {
-  display: none;
-}
-
-.climber.is-resting .drinking-animation {
+.climber.is-resting .campsite {
   display: initial;
 }
 
-.drinking-arm {
-  fill: none;
-}
-
-.water-bottle {
-  fill: #42c7e8;
-  stroke: #176f91;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-
-.celebration-arm {
-  display: none;
+.climber.is-resting .climber-motion {
+  animation: none;
 }
 
 .climber.is-celebrating .climber-motion {
   animation: summit-jump 0.8s ease-in-out infinite;
 }
 
-.climber.is-celebrating .climber-arm-right {
+.break-panel {
+  margin-top: 12px;
+  padding: 10px;
+  border: 2px solid #0891b2;
+  border-radius: 12px;
+  background: #ecfeff;
+}
+
+.break-panel[hidden] {
   display: none;
 }
 
-.climber.is-celebrating .celebration-arm {
-  display: initial;
+.break-title {
+  margin: 0;
+  color: #155e75;
+  font-weight: 800;
 }
 
-.climber.is-celebrating .fist-high {
-  animation: fist-high 0.8s steps(1, end) infinite;
+.break-countdown {
+  margin: 2px 0 8px;
+  color: #0e7490;
+  font-size: 1.6rem;
+  font-weight: 900;
 }
 
-.climber.is-celebrating .fist-pump {
-  animation: fist-pump 0.8s steps(1, end) infinite;
+.break-panel button {
+  background: #0e7490;
+  font-size: 0.95rem;
+}
+
+.break-length-label {
+  margin: 0 0 12px;
 }
 
 @keyframes climbing-bob {
@@ -404,24 +401,6 @@ main {
   }
 }
 
-@keyframes fist-high {
-  0%, 49% {
-    opacity: 1;
-  }
-  50%, 100% {
-    opacity: 0;
-  }
-}
-
-@keyframes fist-pump {
-  0%, 49% {
-    opacity: 0;
-  }
-  50%, 100% {
-    opacity: 1;
-  }
-}
-
 .control-panel {
   display: flex;
   flex-direction: column;
@@ -439,6 +418,195 @@ main {
 .timer-card {
   flex: 1;
   padding: 12px 10px;
+}
+
+.skin-card {
+  flex: 0 0 auto;
+  padding: 10px;
+}
+
+.streak-card {
+  flex: 0 0 auto;
+  padding: 10px;
+}
+
+.streak-card .panel-label {
+  margin-bottom: 8px;
+}
+
+.streak-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.streak-stats p {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 4px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.streak-stats strong {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: #c2410c;
+  font-size: 1.35rem;
+}
+
+.streak-stats span {
+  color: #7c2d12;
+  font-size: 0.65rem;
+}
+
+.streak-freeze-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  color: #334155;
+  font-size: 0.68rem;
+  text-align: left;
+}
+
+.streak-freeze-summary strong {
+  color: #155e75;
+}
+
+.streak-week-heading {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.weekly-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-day {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 1px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.58rem;
+}
+
+.calendar-day.is-today {
+  outline: 2px solid #7c3aed;
+  outline-offset: -2px;
+}
+
+.calendar-day.is-study-day {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.calendar-day.is-freeze-day {
+  background: #cffafe;
+  color: #155e75;
+}
+
+.calendar-weekday {
+  overflow: hidden;
+  max-width: 100%;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.calendar-date {
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.calendar-marker {
+  min-height: 0.9em;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.streak-legend {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 6px 0 0;
+  color: #475569;
+  font-size: 0.62rem;
+}
+
+.streak-legend span {
+  font-weight: 900;
+}
+
+.skin-card .panel-label {
+  margin-bottom: 8px;
+}
+
+.skin-options {
+  display: grid;
+  gap: 6px;
+}
+
+.skin-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 2px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.skin-option[aria-pressed="true"] {
+  border-color: #7c3aed;
+  background: #f3e8ff;
+  box-shadow: inset 0 0 0 1px #7c3aed;
+}
+
+.skin-option:focus-visible {
+  outline: 3px solid #111827;
+  outline-offset: 2px;
+}
+
+.skin-option img {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.skin-option span {
+  display: flex;
+  flex-direction: column;
+}
+
+.skin-option small {
+  color: #475569;
+  font-size: 0.65rem;
 }
 
 .timer {

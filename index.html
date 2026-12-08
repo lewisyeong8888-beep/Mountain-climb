@@ -97,25 +97,14 @@
             <path d="M475 260 L475 226 M475 227 L497 234 L475 243 Z"></path>
             <path d="M700 100 L700 66 M700 67 L722 74 L700 83 Z"></path>
           </g>
-          <g id="sprite" class="climber" transform="translate(35 470)" role="img" aria-label="Climber">
+          <g id="sprite" class="climber" transform="translate(35 470)" role="img" aria-label="Trailblazer climber">
+            <g class="campsite" aria-hidden="true">
+              <image href="assets/water-break/campsite/tent.png" x="-142" y="-120" width="112" height="111" preserveAspectRatio="xMidYMax meet"></image>
+              <image href="assets/water-break/campsite/log.png" x="-15" y="-28" width="56" height="39" preserveAspectRatio="xMidYMax meet"></image>
+              <image href="assets/water-break/campsite/campfire.png" x="48" y="-48" width="48" height="49" preserveAspectRatio="xMidYMax meet"></image>
+            </g>
             <g class="climber-motion">
-              <circle cx="0" cy="-27" r="7"></circle>
-              <path d="M0 -19 L0 -5 M0 -5 L-8 4 M0 -5 L8 4 M0 -16 L-10 -10"></path>
-              <path class="climber-arm-right" d="M0 -16 L10 -10"></path>
-              <g class="drinking-animation">
-                <path class="drinking-arm" d="M0 -16 L7 -22 L7 -29"></path>
-                <path class="water-bottle" d="M4 -39 L10 -39 L12 -28 L3 -28 Z M5 -42 L9 -42 L9 -39 L5 -39 Z"></path>
-              </g>
-              <g class="celebration-arm">
-                <g class="fist-high">
-                  <path d="M0 -16 L7 -34"></path>
-                  <circle cx="7" cy="-37" r="3"></circle>
-                </g>
-                <g class="fist-pump">
-                  <path d="M0 -16 L10 -25"></path>
-                  <circle cx="10" cy="-28" r="3"></circle>
-                </g>
-              </g>
+              <image id="climber-image" href="assets/skins/trailblazer-idle-01.png" x="-56" y="-105" width="112" height="112" preserveAspectRatio="xMidYMax meet"></image>
             </g>
             <g id="fireworks" class="fireworks" aria-hidden="true">
               <path class="firework-rocket rocket-red" pathLength="1" d="M-12 -48 Q-18 -60 -22 -72"></path>
@@ -159,8 +148,45 @@
               <input id="seconds-input" type="number" min="0" max="59" value="0">
             </label>
           </div>
+          <label class="time-label break-length-label" for="break-seconds-input">
+            Break length (seconds)
+            <input id="break-seconds-input" type="number" min="1" max="1800" value="10">
+          </label>
           <button id="start-button" type="button">Start climb</button>
+          <section id="break-panel" class="break-panel" aria-live="polite" hidden>
+            <p class="break-title">Water break</p>
+            <p id="break-countdown" class="break-countdown">0:10</p>
+            <button id="end-break-button" type="button">End break early</button>
+          </section>
         </div>
+        <section class="side-card streak-card" aria-labelledby="streak-heading">
+          <h2 id="streak-heading" class="panel-label"><span aria-hidden="true">🔥</span> Study streak</h2>
+          <div class="streak-stats">
+            <p>Current<strong id="current-streak">0</strong><span>days</span></p>
+            <p>Longest<strong id="longest-streak">0</strong><span>days</span></p>
+          </div>
+          <p class="streak-freeze-summary"><strong><span id="streak-freezes">1</span> freeze</strong><span id="freeze-description"></span></p>
+          <h3 class="streak-week-heading">Last 7 days</h3>
+          <ol id="weekly-calendar" class="weekly-calendar" aria-label="Study activity for the last 7 days"></ol>
+          <p class="streak-legend"><span aria-hidden="true">✓</span> Studied <span aria-hidden="true">❄</span> Freeze day</p>
+        </section>
+        <section class="side-card skin-card" aria-labelledby="skin-heading">
+          <h2 id="skin-heading" class="panel-label">Choose your climber</h2>
+          <div class="skin-options" role="group" aria-labelledby="skin-heading">
+            <button class="skin-option" type="button" data-skin="trailblazer" aria-pressed="true">
+              <img src="assets/skins/trailblazer-idle-01.png" alt="" aria-hidden="true">
+              <span>Trailblazer <small>(Default)</small></span>
+            </button>
+            <button class="skin-option" type="button" data-skin="cyber-sentinel" aria-pressed="false">
+              <img src="assets/skins/cyber-sentinel-idle-01.png" alt="" aria-hidden="true">
+              <span>Cyber Sentinel <small>(Epic)</small></span>
+            </button>
+            <button class="skin-option" type="button" data-skin="golden-sovereign" aria-pressed="false">
+              <img src="assets/skins/golden-sovereign-idle-01.png" alt="" aria-hidden="true">
+              <span>Golden Sovereign <small>(Legendary)</small></span>
+            </button>
+          </div>
+        </section>
       </aside>
     </section>
   </main>
