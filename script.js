@@ -10,6 +10,8 @@ const BREAK_INTERVAL_HOURS_KEY = "mountain-climb-break-interval-hours";
 const BREAKS_ENABLED_KEY = "mountain-climb-breaks-enabled";
 const STREAK_KEY = "mountain-climb-streak";
 const SESSION_PROGRESS_KEY = "mountain-climb-session-progress";
+const SOUND_VOLUME_KEY = "mountain-climb-sound-volume";
+const SOUNDS_MUTED_KEY = "mountain-climb-sounds-muted";
 const SAVE_FORMAT = "mountain-climb-save";
 const SAVE_VERSION = 1;
 const DAILY_STUDY_GOAL_MS = 10 * 60 * 1000;
@@ -22,10 +24,14 @@ const MAX_BREAK_SECONDS = MAX_TIME_SECONDS;
 const DEFAULT_BREAK_INTERVAL_MINUTES = 10;
 const DEFAULT_BREAK_INTERVAL_SECONDS = 0;
 const DEFAULT_BREAK_INTERVAL_HOURS = 0;
+const DEFAULT_SOUND_VOLUME = 0.65;
 const MAX_BREAK_INTERVAL_MINUTES = 180;
 const MAX_BREAK_INTERVAL_SECONDS = MAX_TIME_SECONDS;
 const MAX_GENERATED_EXTRA_PEAKS = 180;
 const DRINK_FRAME = { x: -68, y: -128, width: 136, height: 128 };
+const CLIMBER_CAMERA_TOP_MARGIN = 70;
+const SPRITE_FRAMES_PER_SECOND = 11;
+const SPRITE_FRAME_DURATION_MS = 1000 / SPRITE_FRAMES_PER_SECOND;
 const BASE_CLIMB_ROUTE = [
   { x: 35, y: 470 },
   { x: 82, y: 458 },
@@ -59,6 +65,7 @@ const BASE_CLIMB_ROUTE = [
 ];
 
 const timerText = document.querySelector("#timer");
+const timerHeading = document.querySelector("#timer-heading");
 const climbStatus = document.querySelector("#climb-status");
 const startButton = document.querySelector("#start-button");
 const cancelClimbButton = document.querySelector("#cancel-climb-button");
@@ -72,9 +79,10 @@ const breakIntervalHoursInput = document.querySelector("#break-interval-hours-in
 const breakIntervalMinutesInput = document.querySelector("#break-interval-minutes-input");
 const breakIntervalSecondsInput = document.querySelector("#break-interval-seconds-input");
 const breaksEnabledInput = document.querySelector("#breaks-enabled-input");
-const breakPanel = document.querySelector("#break-panel");
-const breakCountdown = document.querySelector("#break-countdown");
 const endBreakButton = document.querySelector("#end-break-button");
+const soundVolumeInput = document.querySelector("#sound-volume-input");
+const soundVolumeValue = document.querySelector("#sound-volume-value");
+const soundsMutedInput = document.querySelector("#sounds-muted-input");
 const currentStreakText = document.querySelector("#current-streak");
 const longestStreakText = document.querySelector("#longest-streak");
 const streakFreezesText = document.querySelector("#streak-freezes");
@@ -90,6 +98,7 @@ const mountain = document.querySelector(".mountain");
 const mountainFill = document.querySelector("#mountain-fill");
 const mountainClipPath = document.querySelector("#mountain-clip-path");
 const mountainRockOutline = document.querySelector("#mountain-rock-outline");
+const summitMarker = document.querySelector("#summit-marker");
 const originalMountainArtwork = {
   fill: mountainFill.getAttribute("d"),
   clip: mountainClipPath.getAttribute("d"),
@@ -103,6 +112,7 @@ const exportProgressButton = document.querySelector("#export-progress-button");
 const importProgressButton = document.querySelector("#import-progress-button");
 const importProgressInput = document.querySelector("#import-progress-input");
 const saveStatus = document.querySelector("#save-status");
+const gameBoard = document.querySelector(".game-board");
 
 function getAnimationFrames(skinId, animation, frameCount) {
   return Array.from(
@@ -111,12 +121,21 @@ function getAnimationFrames(skinId, animation, frameCount) {
   );
 }
 
+function getRunFrames(skinId, replacements) {
+  const frames = getAnimationFrames(skinId, "run", 8);
+  // Reuse intact poses where an exported run frame has a cropped head.
+  Object.entries(replacements).forEach(([frame, replacement]) => {
+    frames[Number(frame) - 1] = frames[replacement - 1];
+  });
+  return frames;
+}
+
 const SKINS = {
   trailblazer: {
     name: "Trailblazer",
     animations: {
       idle: getAnimationFrames("trailblazer", "idle", 4),
-      run: getAnimationFrames("trailblazer", "run", 8),
+      run: getRunFrames("trailblazer", { 1: 8, 4: 5 }),
       jump: getAnimationFrames("trailblazer", "jump", 4),
       land: getAnimationFrames("trailblazer", "land", 4),
       drink: Array.from({ length: 4 }, (_, index) =>
@@ -129,7 +148,7 @@ const SKINS = {
     name: "Cyber Sentinel",
     animations: {
       idle: getAnimationFrames("cyber-sentinel", "idle", 4),
-      run: getAnimationFrames("cyber-sentinel", "run", 8),
+      run: getRunFrames("cyber-sentinel", { 5: 4, 8: 1 }),
       jump: getAnimationFrames("cyber-sentinel", "jump", 4),
       land: getAnimationFrames("cyber-sentinel", "land", 4),
       drink: Array.from({ length: 4 }, (_, index) =>
@@ -142,7 +161,7 @@ const SKINS = {
     name: "Golden Sovereign",
     animations: {
       idle: getAnimationFrames("golden-sovereign", "idle", 4),
-      run: getAnimationFrames("golden-sovereign", "run", 8),
+      run: getRunFrames("golden-sovereign", { 1: 8, 4: 5 }),
       jump: getAnimationFrames("golden-sovereign", "jump", 4),
       land: getAnimationFrames("golden-sovereign", "land", 4),
       drink: Array.from({ length: 4 }, (_, index) =>
@@ -159,13 +178,17 @@ const MOUNTAIN_SKINS = {
   forest: "Forest",
 };
 
-const ANIMATION_INTERVALS = {
-  idle: 240,
-  run: 110,
-  jump: 125,
-  land: 140,
-  drink: 260,
-};
+const preloadedSpriteImages = new Map();
+Object.values(SKINS).forEach((skin) => {
+  Object.values(skin.animations).flat().forEach((source) => {
+    if (!preloadedSpriteImages.has(source)) {
+      const image = new Image();
+      image.decoding = "async";
+      image.src = source;
+      preloadedSpriteImages.set(source, image);
+    }
+  });
+});
 
 function createEmptyStreakData() {
   return {
@@ -325,12 +348,15 @@ function loadSessionProgress() {
 let timerId = null;
 let waterBreakTimeoutId = null;
 let waterBreakCountdownId = null;
-let spriteAnimationTimerId = null;
 let waterBreakDurationMs = DEFAULT_BREAK_SECONDS * 1000;
 let breakIntervalMinutes = DEFAULT_BREAK_INTERVAL_MINUTES;
 let breakIntervalSeconds = DEFAULT_BREAK_INTERVAL_SECONDS;
 let breakIntervalHours = DEFAULT_BREAK_INTERVAL_HOURS;
 let breaksEnabled = true;
+let soundVolume = DEFAULT_SOUND_VOLUME;
+let soundsMuted = false;
+let audioContext = null;
+let studyCompletionChimePlayed = false;
 let sessionLength = 25 * 60 * 1000;
 let remainingTime = sessionLength;
 let lastTickAt = null;
@@ -340,7 +366,10 @@ let waterBreakEndsAt = null;
 let selectedSkinId = "trailblazer";
 let selectedMountainSkinId = "glacier";
 let isPreparingSession = false;
-let cameraAnimationFrameId = null;
+let visualFrameId = null;
+let lastVisualFrameTimestamp = null;
+let spriteAnimationElapsed = 0;
+let cameraTransition = null;
 let cameraTrackingEnabled = false;
 let spriteAnimationState = "idle";
 let spriteAnimationFrameIndex = 0;
@@ -594,30 +623,43 @@ function showSpriteFrame() {
   const frames = skin.animations[spriteAnimationState];
   const frame = spriteAnimationState === "drink" ? skin.drinkFrame : skin.frame;
   spriteAnimationFrameIndex = Math.min(spriteAnimationFrameIndex, frames.length - 1);
-  climberImage.setAttribute("href", frames[spriteAnimationFrameIndex]);
-  climberImage.setAttribute("x", String(frame.x));
-  climberImage.setAttribute("y", String(frame.y));
-  climberImage.setAttribute("width", String(frame.width));
-  climberImage.setAttribute("height", String(frame.height));
+  const attributes = {
+    href: frames[spriteAnimationFrameIndex],
+    x: frame.x,
+    y: frame.y,
+    width: frame.width,
+    height: frame.height,
+  };
+  Object.entries(attributes).forEach(([name, value]) => {
+    const formattedValue = String(value);
+    if (climberImage.getAttribute(name) !== formattedValue) {
+      climberImage.setAttribute(name, formattedValue);
+    }
+  });
 }
 
 function setSpriteAnimation(state, repeats = true) {
-  clearInterval(spriteAnimationTimerId);
-  spriteAnimationTimerId = null;
   spriteAnimationState = state;
   spriteAnimationFrameIndex = 0;
   spriteAnimationRepeats = repeats;
+  spriteAnimationElapsed = 0;
   showSpriteFrame();
+  requestVisualFrame();
+}
 
-  spriteAnimationTimerId = setInterval(() => {
-    const frames = SKINS[selectedSkinId].animations[spriteAnimationState];
+function advanceSpriteAnimation(deltaMs) {
+  spriteAnimationElapsed += Math.min(deltaMs, SPRITE_FRAME_DURATION_MS * 3);
+  if (spriteAnimationElapsed < SPRITE_FRAME_DURATION_MS) {
+    return;
+  }
+
+  const frameSteps = Math.floor(spriteAnimationElapsed / SPRITE_FRAME_DURATION_MS);
+  spriteAnimationElapsed %= SPRITE_FRAME_DURATION_MS;
+  const frames = SKINS[selectedSkinId].animations[spriteAnimationState];
+  for (let step = 0; step < frameSteps; step += 1) {
     if (spriteAnimationFrameIndex === frames.length - 1) {
       if (!spriteAnimationRepeats) {
-        clearInterval(spriteAnimationTimerId);
-        spriteAnimationTimerId = null;
-        if (spriteAnimationState !== "idle") {
-          setSpriteAnimation("idle");
-        }
+        setSpriteAnimation("idle");
         return;
       }
 
@@ -625,9 +667,8 @@ function setSpriteAnimation(state, repeats = true) {
     } else {
       spriteAnimationFrameIndex += 1;
     }
-
-    showSpriteFrame();
-  }, ANIMATION_INTERVALS[state]);
+  }
+  showSpriteFrame();
 }
 
 function selectSkin(skinId, saveSelection = true) {
@@ -741,22 +782,47 @@ function getPeakFlagPath(point) {
   return `M ${point.x} ${point.y} L ${point.x} ${point.y - 34} M ${point.x} ${point.y - 34} L ${point.x + 22} ${point.y - 27} L ${point.x} ${point.y - 20} Z`;
 }
 
+function getSceneAspectRatio() {
+  const { width, height } = gameBoard.getBoundingClientRect();
+  return width > 0 && height > 0 ? width / height : 8 / 5;
+}
+
 function getFullSceneViewBox() {
   const lastPoint = climbRoute[climbRoute.length - 1];
+  const height = 500;
   return {
     x: 0,
     y: 0,
-    width: Math.max(800, lastPoint.x + 450),
-    height: 500,
+    width: Math.max(800, lastPoint.x + 450, height * getSceneAspectRatio()),
+    height,
   };
 }
 
+function getCameraViewBoxDimensions(preferredWidth) {
+  const sceneBounds = getFullSceneViewBox();
+  const aspectRatio = getSceneAspectRatio();
+  let width = Math.min(sceneBounds.width, Math.max(1, preferredWidth));
+  let height = width / aspectRatio;
+
+  if (height > sceneBounds.height) {
+    height = sceneBounds.height;
+    width = Math.min(sceneBounds.width, height * aspectRatio);
+  };
+
+  return { width, height };
+}
+
 function getFocusedViewBox(point) {
-  const width = 320;
-  const height = 200;
+  const previewPadding = 16;
+  const climberTop = Number(climberImage.getAttribute("y"));
+  const climberHeight = Number(climberImage.getAttribute("height"));
+  const previewHeight = climberHeight + previewPadding * 2;
+  const preferredWidth = Math.max(320, previewHeight * getSceneAspectRatio());
+  const { width, height } = getCameraViewBoxDimensions(preferredWidth);
+  const climberCenterY = point.y + climberTop + climberHeight / 2;
   return clampCameraViewBox({
     x: point.x - width / 2,
-    y: point.y - height + 40,
+    y: climberCenterY - height / 2,
     width,
     height,
   });
@@ -773,7 +839,7 @@ function clampCameraViewBox(viewBox) {
     ),
     y: Math.min(
       sceneBounds.y + sceneBounds.height - height,
-      Math.max(sceneBounds.y, viewBox.y),
+      Math.max(sceneBounds.y - CLIMBER_CAMERA_TOP_MARGIN, viewBox.y),
     ),
     width,
     height,
@@ -782,10 +848,15 @@ function clampCameraViewBox(viewBox) {
 
 function setCameraViewBox(viewBox) {
   const clampedViewBox = clampCameraViewBox(viewBox);
-  mountain.setAttribute(
-    "viewBox",
-    `${clampedViewBox.x} ${clampedViewBox.y} ${clampedViewBox.width} ${clampedViewBox.height}`,
-  );
+  const formattedViewBox = [
+    clampedViewBox.x,
+    clampedViewBox.y,
+    clampedViewBox.width,
+    clampedViewBox.height,
+  ].map((value) => Number(value.toFixed(3))).join(" ");
+  if (mountain.getAttribute("viewBox") !== formattedViewBox) {
+    mountain.setAttribute("viewBox", formattedViewBox);
+  }
 }
 
 function parseCameraViewBox() {
@@ -799,56 +870,174 @@ function parseCameraViewBox() {
 }
 
 function cancelCameraTransition() {
-  if (cameraAnimationFrameId !== null) {
-    cancelAnimationFrame(cameraAnimationFrameId);
-    cameraAnimationFrameId = null;
-  }
+  cameraTransition = null;
 }
 
 function animateCameraTo(targetViewBox, durationMs, onComplete) {
   cancelCameraTransition();
-  const startViewBox = clampCameraViewBox(parseCameraViewBox());
-  const clampedTargetViewBox = clampCameraViewBox(targetViewBox);
-  let startTime = null;
+  cameraTransition = {
+    startViewBox: clampCameraViewBox(parseCameraViewBox()),
+    targetViewBox: clampCameraViewBox(targetViewBox),
+    durationMs: Math.max(1, durationMs),
+    startTime: null,
+    onComplete,
+  };
+  requestVisualFrame();
+}
 
-  function animate(timestamp) {
-    if (startTime === null) {
-      startTime = timestamp;
-    }
+function requestVisualFrame() {
+  if (visualFrameId === null) {
+    visualFrameId = requestAnimationFrame(renderVisualFrame);
+  }
+}
 
-    const progress = Math.min(1, (timestamp - startTime) / durationMs);
-    const easedProgress = progress < 0.5
-      ? 4 * progress ** 3
-      : 1 - ((-2 * progress + 2) ** 3) / 2;
-    const viewBox = {
-      x: startViewBox.x + (clampedTargetViewBox.x - startViewBox.x) * easedProgress,
-      y: startViewBox.y + (clampedTargetViewBox.y - startViewBox.y) * easedProgress,
-      width: startViewBox.width
-        + (clampedTargetViewBox.width - startViewBox.width) * easedProgress,
-      height: startViewBox.height
-        + (clampedTargetViewBox.height - startViewBox.height) * easedProgress,
-    };
-    setCameraViewBox(viewBox);
-
-    if (progress >= 1) {
-      cameraAnimationFrameId = null;
-      onComplete?.();
-      return;
-    }
-
-    cameraAnimationFrameId = requestAnimationFrame(animate);
+function updateCameraTransition(timestamp) {
+  if (cameraTransition === null) {
+    return;
   }
 
-  cameraAnimationFrameId = requestAnimationFrame(animate);
+  const transition = cameraTransition;
+  if (transition.startTime === null) {
+    transition.startTime = timestamp;
+  }
+
+  const progress = Math.min(1, (timestamp - transition.startTime) / transition.durationMs);
+  const easedProgress = progress < 0.5
+    ? 4 * progress ** 3
+    : 1 - ((-2 * progress + 2) ** 3) / 2;
+  setCameraViewBox({
+    x: transition.startViewBox.x
+      + (transition.targetViewBox.x - transition.startViewBox.x) * easedProgress,
+    y: transition.startViewBox.y
+      + (transition.targetViewBox.y - transition.startViewBox.y) * easedProgress,
+    width: transition.startViewBox.width
+      + (transition.targetViewBox.width - transition.startViewBox.width) * easedProgress,
+    height: transition.startViewBox.height
+      + (transition.targetViewBox.height - transition.startViewBox.height) * easedProgress,
+  });
+
+  if (progress >= 1) {
+    cameraTransition = null;
+    transition.onComplete?.();
+  }
 }
 
 function getFollowingViewBox(distance) {
   const point = getRoutePointAtDistance(distance);
+  const { width, height } = getCameraViewBoxDimensions(800);
   return clampCameraViewBox({
-    x: point.x - 500,
-    y: 0,
-    width: 800,
-    height: 500,
+    x: point.x - width * 0.625,
+    y: point.y - height * 0.8,
+    width,
+    height,
+  });
+}
+
+function getElapsedStudyTime(now) {
+  const elapsedBeforeTick = sessionLength - remainingTime;
+  const elapsedSinceTick = timerId !== null && lastTickAt !== null
+    ? Math.max(0, now - lastTickAt)
+    : 0;
+  const nextCheckpointTime = breakCheckpointTimes[nextWaterBreakIndex];
+  return Math.min(
+    elapsedBeforeTick + elapsedSinceTick,
+    sessionLength,
+    nextCheckpointTime ?? sessionLength,
+  );
+}
+
+function updateClimberVisuals(now, deltaMs) {
+  if (timerId === null || waterBreakEndsAt !== null || lastTickAt === null) {
+    return;
+  }
+
+  const elapsedTime = getElapsedStudyTime(now);
+  const distance = getDistanceAtSessionTime(elapsedTime, sessionLength);
+  const point = getRoutePointAtDistance(distance);
+  setSpritePosition(point);
+
+  if (cameraTrackingEnabled && cameraTransition === null) {
+    const target = getFollowingViewBox(distance);
+    const current = parseCameraViewBox();
+    const blend = 1 - Math.exp(-deltaMs / 100);
+    setCameraViewBox({
+      x: current.x + (target.x - current.x) * blend,
+      y: current.y + (target.y - current.y) * blend,
+      width: current.width + (target.width - current.width) * blend,
+      height: current.height + (target.height - current.height) * blend,
+    });
+  }
+}
+
+function renderVisualFrame(timestamp) {
+  visualFrameId = null;
+  const deltaMs = lastVisualFrameTimestamp === null
+    ? 0
+    : Math.min(100, Math.max(0, timestamp - lastVisualFrameTimestamp));
+  lastVisualFrameTimestamp = timestamp;
+
+  advanceSpriteAnimation(deltaMs);
+  updateCameraTransition(timestamp);
+  updateClimberVisuals(Date.now(), deltaMs);
+  requestVisualFrame();
+}
+
+function getSummitViewBox(point) {
+  const climberTop = Number(climberImage.getAttribute("y"));
+  const climberHeight = Number(climberImage.getAttribute("height"));
+  const jumpHeight = 18;
+  const topPadding = 24;
+  const bottomPadding = 16;
+  const previewHeight = climberHeight + jumpHeight + topPadding + bottomPadding;
+  const preferredWidth = Math.max(320, previewHeight * getSceneAspectRatio());
+  const { width, height } = getCameraViewBoxDimensions(preferredWidth);
+  const summitSurfaceY = point.y + climberTop + climberHeight;
+  const sceneBounds = getFullSceneViewBox();
+
+  return {
+    x: Math.min(
+      sceneBounds.width - width,
+      Math.max(0, point.x - width / 2),
+    ),
+    y: summitSurfaceY + bottomPadding - height,
+    width,
+    height,
+  };
+}
+
+function setSummitCameraViewBox(viewBox) {
+  mountain.setAttribute(
+    "viewBox",
+    `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`,
+  );
+}
+
+function resizeScene() {
+  updateBackgroundRanges();
+  if (cameraTransition !== null) {
+    return;
+  }
+
+  if (sprite.classList.contains("is-celebrating")) {
+    setSummitCameraViewBox(getSummitViewBox(climbRoute[climbRoute.length - 1]));
+    return;
+  }
+
+  if (cameraTrackingEnabled) {
+    const elapsedTime = sessionLength - remainingTime;
+    setCameraViewBox(getFollowingViewBox(
+      getDistanceAtSessionTime(elapsedTime, sessionLength),
+    ));
+    return;
+  }
+
+  const currentViewBox = parseCameraViewBox();
+  const { width, height } = getCameraViewBoxDimensions(currentViewBox.width);
+  setCameraViewBox({
+    x: currentViewBox.x + currentViewBox.width / 2 - width / 2,
+    y: currentViewBox.y + currentViewBox.height / 2 - height / 2,
+    width,
+    height,
   });
 }
 
@@ -895,6 +1084,41 @@ function getExtendedBackgroundRangePath(
     index += 1;
   }
   return `${path} L ${endX} 500 L 800 500 Z`;
+}
+
+function updateBackgroundRanges() {
+  clearSvgChildren(generatedBackgroundRanges);
+  const backgroundWidth = getFullSceneViewBox().width;
+  if (backgroundWidth <= 800) {
+    return;
+  }
+
+  generatedBackgroundRanges.append(
+    createSvgElement("path", {
+      class: "distant-range far-range",
+      d: getExtendedBackgroundRangePath(
+        backgroundWidth + 200,
+        294,
+        205,
+        290,
+        275,
+        340,
+        11,
+      ),
+    }),
+    createSvgElement("path", {
+      class: "distant-range near-range",
+      d: getExtendedBackgroundRangePath(
+        backgroundWidth + 200,
+        389,
+        285,
+        350,
+        355,
+        415,
+        17,
+      ),
+    }),
+  );
 }
 
 function getRouteHeightAtX(x) {
@@ -987,15 +1211,15 @@ function createGeneratedPeakDetails(peakInfo, nextPoint, textureEndX) {
   detailGroup.append(
     createSvgElement("path", {
       class: "snow-shadow",
-      d: `M ${peak.x - snowWidth} ${peak.y + snowHeight * 0.72} L ${peak.x - snowWidth * 0.77} ${peak.y + snowHeight * 0.43} L ${peak.x - snowWidth * 0.46} ${peak.y + snowHeight * 0.25} L ${peak.x - snowWidth * 0.18} ${peak.y + snowHeight * 0.31} L ${peak.x} ${peak.y} L ${peak.x + snowWidth * 0.28} ${peak.y + snowHeight * 0.22} L ${peak.x + snowWidth * 0.57} ${peak.y + snowHeight * 0.38} L ${peak.x + snowWidth} ${peak.y + snowHeight} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.76} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.88} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.7} L ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.83} Z`,
+      d: `M ${peak.x - snowWidth} ${peak.y + snowHeight * 0.72} C ${peak.x - snowWidth * 0.76} ${peak.y + snowHeight * 0.43} ${peak.x - snowWidth * 0.36} ${peak.y + snowHeight * 0.18} ${peak.x} ${peak.y} C ${peak.x + snowWidth * 0.36} ${peak.y + snowHeight * 0.1} ${peak.x + snowWidth * 0.72} ${peak.y + snowHeight * 0.54} ${peak.x + snowWidth} ${peak.y + snowHeight} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.76} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.88} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.7} L ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.83} Z`,
     }),
     createSvgElement("path", {
       class: "snow-cap",
-      d: `M ${peak.x - snowWidth} ${peak.y + snowHeight * 0.58} L ${peak.x - snowWidth * 0.77} ${peak.y + snowHeight * 0.34} L ${peak.x - snowWidth * 0.46} ${peak.y + snowHeight * 0.18} L ${peak.x - snowWidth * 0.18} ${peak.y + snowHeight * 0.24} L ${peak.x} ${peak.y} L ${peak.x + snowWidth * 0.28} ${peak.y + snowHeight * 0.16} L ${peak.x + snowWidth * 0.57} ${peak.y + snowHeight * 0.31} L ${peak.x + snowWidth} ${peak.y + snowHeight * 0.82} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.64} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.78} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.59} L ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.72} Z`,
+      d: `M ${peak.x - snowWidth} ${peak.y + snowHeight * 0.58} C ${peak.x - snowWidth * 0.76} ${peak.y + snowHeight * 0.34} ${peak.x - snowWidth * 0.36} ${peak.y + snowHeight * 0.14} ${peak.x} ${peak.y} C ${peak.x + snowWidth * 0.36} ${peak.y + snowHeight * 0.08} ${peak.x + snowWidth * 0.72} ${peak.y + snowHeight * 0.42} ${peak.x + snowWidth} ${peak.y + snowHeight * 0.82} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.64} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.78} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.59} L ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.72} Z`,
     }),
     createSvgElement("path", {
       class: "snow-field",
-      d: `M ${peak.x - snowWidth * 0.8} ${peak.y + snowHeight + 12} L ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.72} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.59} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.78} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.64} L ${peak.x + snowWidth * 0.92} ${peak.y + snowHeight + 16} L ${peak.x + snowWidth * 0.48} ${peak.y + snowHeight + 6} L ${peak.x + snowWidth * 0.12} ${peak.y + snowHeight + 20} Z`,
+      d: `M ${peak.x - snowWidth * 0.8} ${peak.y + snowHeight + 12} C ${peak.x - snowWidth * 0.78} ${peak.y + snowHeight * 0.9} ${peak.x - snowWidth * 0.64} ${peak.y + snowHeight * 0.76} ${peak.x - snowWidth * 0.48} ${peak.y + snowHeight * 0.72} L ${peak.x - snowWidth * 0.12} ${peak.y + snowHeight * 0.59} L ${peak.x + snowWidth * 0.25} ${peak.y + snowHeight * 0.78} L ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight * 0.64} L ${peak.x + snowWidth * 0.92} ${peak.y + snowHeight + 16} C ${peak.x + snowWidth * 0.78} ${peak.y + snowHeight + 10} ${peak.x + snowWidth * 0.61} ${peak.y + snowHeight + 6} ${peak.x + snowWidth * 0.48} ${peak.y + snowHeight + 6} L ${peak.x + snowWidth * 0.12} ${peak.y + snowHeight + 20} Z`,
     }),
   );
 
@@ -1017,8 +1241,11 @@ function createGeneratedPeakDetails(peakInfo, nextPoint, textureEndX) {
 }
 
 function getBaseMountainRidgePath() {
-  const routePath = BASE_CLIMB_ROUTE.map(({ x, y }) => `${x} ${y}`).join(" L ");
-  return `M 0 500 L ${routePath}`;
+  const routePath = BASE_CLIMB_ROUTE
+    .slice(0, -1)
+    .map(({ x, y }) => `${x} ${y}`)
+    .join(" L ");
+  return `M 0 500 L ${routePath} C 676 145 686 119 695 105 C 698 101 699 100 700 100`;
 }
 
 function updateClimbRoute(
@@ -1095,37 +1322,9 @@ function updateClimbRoute(
     getDistanceAtSessionTime(checkpointTime, lengthMs));
 
   clearSvgChildren(generatedTerrain);
-  clearSvgChildren(generatedBackgroundRanges);
   clearSvgChildren(checkpointMarkers);
-  const backgroundWidth = getFullSceneViewBox().width;
-  if (backgroundWidth > 800) {
-    generatedBackgroundRanges.append(
-      createSvgElement("path", {
-        class: "distant-range far-range",
-        d: getExtendedBackgroundRangePath(
-          backgroundWidth + 200,
-          294,
-          205,
-          290,
-          275,
-          340,
-          11,
-        ),
-      }),
-      createSvgElement("path", {
-        class: "distant-range near-range",
-        d: getExtendedBackgroundRangePath(
-          backgroundWidth + 200,
-          389,
-          285,
-          350,
-          355,
-          415,
-          17,
-        ),
-      }),
-    );
-  }
+  clearSvgChildren(summitMarker);
+  updateBackgroundRanges();
 
   const baseSummit = BASE_CLIMB_ROUTE[BASE_CLIMB_ROUTE.length - 1];
   const extension = climbRoute.slice(BASE_CLIMB_ROUTE.length);
@@ -1140,7 +1339,7 @@ function updateClimbRoute(
     const tailPath = `Q ${lastPeak.x + peakWidth * 0.18} ${lastPeak.y + 54} ${tailShoulder.x} ${tailShoulder.y} Q ${lastPeak.x + peakWidth * 0.72} ${tailSlope.y - 25} ${tailSlope.x} ${tailSlope.y} L ${tailEnd.x} ${tailEnd.y}`;
     const terrainPath = `M ${baseSummit.x} ${baseSummit.y} ${ridgePath} ${tailPath} L ${baseSummit.x} 500 Z`;
     const baseRidgePath = getBaseMountainRidgePath();
-    const combinedRidgePath = climbRoute.map(({ x, y }) => `${x} ${y}`).join(" L ");
+    const extensionRidgePath = extension.map(({ x, y }) => `${x} ${y}`).join(" L ");
     mountainFill.setAttribute(
       "d",
       `${baseRidgePath} L ${baseSummit.x} 500 L 0 500 Z`,
@@ -1148,7 +1347,7 @@ function updateClimbRoute(
     mountainRockOutline.setAttribute("d", baseRidgePath);
     mountainClipPath.setAttribute(
       "d",
-      `M 0 500 L ${combinedRidgePath} ${tailPath} L 0 500 Z`,
+      `${baseRidgePath} L ${extensionRidgePath} ${tailPath} L 0 500 Z`,
     );
     generatedMountainClipPath.setAttribute("d", terrainPath);
     generatedTerrain.append(
@@ -1187,6 +1386,10 @@ function updateClimbRoute(
       d: checkpointFlags.join(" "),
     }));
   }
+  summitMarker.append(createSvgElement("path", {
+    class: "peak-flag",
+    d: getPeakFlagPath(climbRoute[climbRoute.length - 1]),
+  }));
   setCameraViewBox(getFullSceneViewBox());
 }
 
@@ -1236,15 +1439,115 @@ function formatTime(milliseconds) {
 
 function positionSprite(distance) {
   const point = getRoutePointAtDistance(distance);
-  sprite.setAttribute("transform", `translate(${point.x} ${point.y})`);
+  setSpritePosition(point);
   if (cameraTrackingEnabled) {
     setCameraViewBox(getFollowingViewBox(distance));
   }
   return point;
 }
 
+function setSpritePosition(point) {
+  const transform = `translate(${point.x.toFixed(3)} ${point.y.toFixed(3)})`;
+  if (sprite.getAttribute("transform") !== transform) {
+    sprite.setAttribute("transform", transform);
+  }
+}
+
 function updateTimer() {
-  timerText.textContent = formatTime(remainingTime);
+  const formattedTime = formatTime(remainingTime);
+  if (timerText.textContent !== formattedTime) {
+    timerText.textContent = formattedTime;
+  }
+}
+
+function loadSoundPreferences() {
+  const savedVolumeText = localStorage.getItem(SOUND_VOLUME_KEY);
+  if (savedVolumeText !== null) {
+    const savedVolume = Number(savedVolumeText);
+    if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1) {
+      soundVolume = savedVolume;
+    }
+  }
+  soundsMuted = localStorage.getItem(SOUNDS_MUTED_KEY) === "true";
+  soundVolumeInput.value = String(soundVolume);
+  soundsMutedInput.checked = soundsMuted;
+  soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
+}
+
+function saveSoundPreferences() {
+  const inputVolume = Number(soundVolumeInput.value);
+  soundVolume = Number.isFinite(inputVolume)
+    ? Math.min(1, Math.max(0, inputVolume))
+    : DEFAULT_SOUND_VOLUME;
+  soundsMuted = soundsMutedInput.checked;
+  soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
+  localStorage.setItem(SOUND_VOLUME_KEY, String(soundVolume));
+  localStorage.setItem(SOUNDS_MUTED_KEY, String(soundsMuted));
+  if (!soundsMuted && soundVolume > 0) {
+    prepareChimeAudio();
+  }
+}
+
+function prepareChimeAudio() {
+  if (audioContext === null) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioContextConstructor !== "function") {
+      console.error("Web Audio is not supported; timer chimes are unavailable.");
+      return;
+    }
+    audioContext = new AudioContextConstructor();
+  }
+
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch((error) => {
+      console.error("Could not resume timer chime audio.", error);
+    });
+  }
+}
+
+function playChime(type) {
+  if (soundsMuted || soundVolume === 0 || audioContext === null) {
+    return;
+  }
+
+  if (audioContext.state !== "running") {
+    audioContext.resume()
+      .then(() => playChime(type))
+      .catch((error) => {
+        console.error("Could not play timer chime audio.", error);
+      });
+    return;
+  }
+
+  const chime = type === "study"
+    ? {
+      waveform: "sine",
+      notes: [523.25, 659.25, 783.99, 1046.5],
+      spacing: 0.12,
+      duration: 0.38,
+    }
+    : {
+      waveform: "triangle",
+      notes: [783.99, 659.25, 523.25],
+      spacing: 0.16,
+      duration: 0.42,
+    };
+  const startTime = audioContext.currentTime;
+
+  chime.notes.forEach((frequency, index) => {
+    const noteStart = startTime + index * chime.spacing;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = chime.waveform;
+    oscillator.frequency.setValueAtTime(frequency, noteStart);
+    gain.gain.setValueAtTime(0.0001, noteStart);
+    gain.gain.linearRampToValueAtTime(soundVolume * 0.16, noteStart + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + chime.duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(noteStart);
+    oscillator.stop(noteStart + chime.duration);
+  });
 }
 
 function saveBreakDuration() {
@@ -1348,17 +1651,29 @@ function stopSession() {
   startButton.disabled = false;
   startButton.textContent = "Start climb";
   cancelClimbButton.hidden = true;
+  timerHeading.textContent = "Study duration";
   setSessionControlsDisabled(false);
   setSkinSelectionLocked(false);
-  breakPanel.hidden = true;
-  breakCountdown.textContent = "00:00:00";
+  endBreakButton.hidden = true;
   localStorage.removeItem(SESSION_PROGRESS_KEY);
   savedSessionProgress = null;
 }
 
 function finishClimb() {
+  if (!studyCompletionChimePlayed) {
+    studyCompletionChimePlayed = true;
+    playChime("study");
+  }
   saveStreakData();
   stopSession();
+  const summitPoint = climbRoute[climbRoute.length - 1];
+  const climberBottomOffset = Number(climberImage.getAttribute("y"))
+    + Number(climberImage.getAttribute("height"));
+  sprite.setAttribute(
+    "transform",
+    `translate(${summitPoint.x} ${summitPoint.y - climberBottomOffset})`,
+  );
+  setSummitCameraViewBox(getSummitViewBox(summitPoint));
   setSpriteAnimation("jump", false);
   sprite.classList.add("is-celebrating");
   fireworks.classList.add("show");
@@ -1380,8 +1695,10 @@ function cancelClimb() {
 
 function updateWaterBreakCountdown() {
   const secondsLeft = Math.max(0, Math.ceil((waterBreakEndsAt - Date.now()) / 1000));
-  breakCountdown.textContent = formatTime(secondsLeft * 1000);
-  climbStatus.textContent = "Water break";
+  const formattedTime = formatTime(secondsLeft * 1000);
+  if (timerText.textContent !== formattedTime) {
+    timerText.textContent = formattedTime;
+  }
 }
 
 function resumeClimb() {
@@ -1389,19 +1706,24 @@ function resumeClimb() {
     return;
   }
 
+  const breakCompleted = Date.now() >= waterBreakEndsAt;
   clearInterval(waterBreakCountdownId);
   clearTimeout(waterBreakTimeoutId);
   waterBreakCountdownId = null;
   waterBreakTimeoutId = null;
   waterBreakEndsAt = null;
-  breakPanel.hidden = true;
-  breakCountdown.textContent = "00:00:00";
+  timerHeading.textContent = "Study duration";
+  endBreakButton.hidden = true;
+  updateTimer();
   sprite.classList.remove("is-resting");
   sprite.classList.add("is-climbing");
   setSpriteAnimation("run");
   climbStatus.textContent = "";
   lastTickAt = Date.now();
   timerId = setInterval(tick, 250);
+  if (breakCompleted) {
+    playChime("break");
+  }
 }
 
 function startWaterBreak() {
@@ -1415,7 +1737,8 @@ function startWaterBreak() {
   sprite.classList.remove("is-climbing");
   sprite.classList.add("is-resting");
   setSpriteAnimation("drink");
-  breakPanel.hidden = false;
+  timerHeading.textContent = "Water break";
+  endBreakButton.hidden = false;
   updateWaterBreakCountdown();
   waterBreakCountdownId = setInterval(updateWaterBreakCountdown, 250);
   waterBreakTimeoutId = setTimeout(resumeClimb, waterBreakDurationMs);
@@ -1456,20 +1779,22 @@ function tick() {
   }
 
   const elapsedSessionMs = sessionLength - remainingTime;
-  const distance = getDistanceAtSessionTime(elapsedSessionMs, sessionLength);
 
   if (nextCheckpointTime !== undefined && elapsedSessionMs >= nextCheckpointTime) {
     positionSprite(waterBreakDistances[nextWaterBreakIndex]);
     startWaterBreak();
     return;
   }
-
-  positionSprite(distance);
 }
 
 function startSession() {
   if (timerId !== null || waterBreakEndsAt !== null || isPreparingSession) {
     return;
+  }
+
+  studyCompletionChimePlayed = false;
+  if (!soundsMuted && soundVolume > 0) {
+    prepareChimeAudio();
   }
 
   let startDistance = 0;
@@ -1591,6 +1916,8 @@ breakIntervalHoursInput.addEventListener("change", saveBreakInterval);
 breakIntervalMinutesInput.addEventListener("change", saveBreakInterval);
 breakIntervalSecondsInput.addEventListener("change", saveBreakInterval);
 breaksEnabledInput.addEventListener("change", saveBreaksEnabled);
+soundVolumeInput.addEventListener("input", saveSoundPreferences);
+soundsMutedInput.addEventListener("change", saveSoundPreferences);
 
 skinButtons.forEach((button) => {
   button.addEventListener("click", () => selectSkin(button.dataset.skin));
@@ -2001,6 +2328,7 @@ if (savedBreaksEnabledText === "false") {
   breaksEnabled = false;
 }
 breaksEnabledInput.checked = breaksEnabled;
+loadSoundPreferences();
 
 if (savedSessionProgress !== null) {
   sessionLength = savedSessionProgress.sessionLength;
@@ -2065,3 +2393,4 @@ if (savedSessionProgress !== null) {
 lastStreakDisplayDate = getLocalDateKey(new Date());
 protectYesterdayWithFreeze(lastStreakDisplayDate);
 renderStreak();
+window.addEventListener("resize", resizeScene);

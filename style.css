@@ -85,7 +85,8 @@ body {
   line-height: 1.5;
   color: #111827;
   background: linear-gradient(180deg, #5db2ef 0%, #c4eaff 70%, #e8f7ff 100%);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 body::before {
@@ -109,8 +110,8 @@ main {
   position: relative;
   z-index: 1;
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: clamp(8px, 1vw, 14px);
 }
@@ -124,17 +125,19 @@ main {
 
 .climb-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.44fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(8px, 0.9vw, 14px);
   align-items: stretch;
   width: 100%;
-  height: 100%;
-  min-height: 0;
+  height: auto;
 }
 
 .game-board {
   position: relative;
-  height: 100%;
+  width: 100vw;
+  height: 60vh;
+  height: 60dvh;
+  margin-left: calc(50% - 50vw);
   min-height: 0;
   overflow: hidden;
   background: transparent;
@@ -505,10 +508,6 @@ main {
   animation-delay: 1.4s;
 }
 
-.climber {
-  transition: transform 250ms linear;
-}
-
 .climber-motion {
   animation: resting-breathe 2.4s ease-in-out infinite alternate;
   transform-box: fill-box;
@@ -535,33 +534,7 @@ main {
   animation: summit-jump 0.8s ease-in-out infinite;
 }
 
-.break-panel {
-  margin-top: 12px;
-  padding: 10px;
-  border: 1px solid rgba(8, 145, 178, 0.38);
-  border-radius: 16px;
-  background: rgba(236, 254, 255, 0.5);
-  backdrop-filter: blur(12px);
-}
-
-.break-panel[hidden] {
-  display: none;
-}
-
-.break-title {
-  margin: 0;
-  color: #155e75;
-  font-weight: 800;
-}
-
-.break-countdown {
-  margin: 2px 0 8px;
-  color: #0e7490;
-  font-size: 1.6rem;
-  font-weight: 900;
-}
-
-.break-panel button {
+.end-break-button {
   background: #0e7490;
   font-size: 0.95rem;
 }
@@ -574,6 +547,56 @@ main {
   gap: 5px;
   min-width: 0;
   text-align: left;
+}
+
+.sound-settings {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(38, 89, 132, 0.2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.24);
+  text-align: left;
+}
+
+.sound-volume-label {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sound-settings input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: #0e7490;
+}
+
+.sound-mute-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sound-mute-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0e7490;
+}
+
+.sound-settings input:focus-visible {
+  outline: 3px solid rgba(14, 116, 144, 0.45);
+  outline-offset: 2px;
 }
 
 .break-toggle {
@@ -707,6 +730,12 @@ main {
   overflow-y: auto;
 }
 
+.control-panel:has(#end-break-button:not([hidden])) {
+  align-self: start;
+  height: auto;
+  overflow: visible;
+}
+
 .side-card {
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.58);
@@ -733,9 +762,10 @@ main {
 .timer-card > .climb-status,
 .timer-card > .time-fields,
 .timer-card > .break-settings,
+.timer-card > .sound-settings,
 .timer-card > #start-button,
 .timer-card > #cancel-climb-button,
-.timer-card > .break-panel {
+.timer-card > #end-break-button {
   grid-column: 1 / -1;
 }
 
@@ -1030,7 +1060,8 @@ button:disabled {
 
 @media (max-width: 600px) {
   body {
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   main {
@@ -1047,8 +1078,9 @@ button:disabled {
   }
 
   .game-board {
-    height: clamp(260px, 52svh, 420px);
-    min-height: 260px;
+    height: 60vh;
+    height: 60dvh;
+    min-height: 0;
   }
 
   .control-panel {
@@ -1074,7 +1106,8 @@ button:disabled {
 
 @media (min-width: 601px) and (max-width: 850px) {
   body {
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   main {
@@ -1091,8 +1124,9 @@ button:disabled {
   }
 
   .game-board {
-    height: min(58vh, 540px);
-    min-height: 300px;
+    height: 60vh;
+    height: 60dvh;
+    min-height: 0;
   }
 
   .control-panel {
@@ -1111,8 +1145,6 @@ button:disabled {
 
 @media (max-height: 1000px) and (min-width: 851px) {
   .climb-card {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(250px, 1fr) auto;
     gap: 6px;
   }
 
@@ -1181,5 +1213,32 @@ button:disabled {
 
   .save-card button {
     min-height: 36px;
+  }
+}
+
+@media (min-height: 1001px) and (min-width: 851px) {
+  main {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .climb-card {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 0.44fr);
+    grid-template-rows: 60vh minmax(0, 1fr);
+    grid-template-rows: 60dvh minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .game-board {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    z-index: 0;
+  }
+
+  .control-panel {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    z-index: 1;
   }
 }
