@@ -160,7 +160,7 @@
               <span>Enable breaks</span>
             </label>
             <div class="break-control">
-              <span class="break-setting-title">Duration</span>
+              <span class="break-setting-title">Break Duration</span>
               <div class="break-time-inputs">
                 <label class="break-time-field" for="break-duration-hours-input">
                   <input id="break-duration-hours-input" type="number" min="0" max="3" value="0" aria-label="Break duration hours">
@@ -177,7 +177,7 @@
               </div>
             </div>
             <div class="break-control">
-              <span class="break-setting-title">Interval</span>
+              <span class="break-setting-title">Break Interval</span>
               <div class="break-time-inputs">
                 <label class="break-time-field" for="break-interval-hours-input">
                   <input id="break-interval-hours-input" type="number" min="0" max="3" value="0" aria-label="Break interval hours">
@@ -193,17 +193,6 @@
                 </label>
               </div>
             </div>
-          </div>
-          <div class="sound-settings">
-            <label class="sound-volume-label" for="sound-volume-input">
-              <span>Chime volume</span>
-              <output id="sound-volume-value" for="sound-volume-input">65%</output>
-            </label>
-            <input id="sound-volume-input" type="range" min="0" max="1" step="0.05" value="0.65">
-            <label class="sound-mute-toggle" for="sounds-muted-input">
-              <input id="sounds-muted-input" type="checkbox">
-              <span>Mute chimes</span>
-            </label>
           </div>
           <button id="start-button" type="button">Start climb</button>
           <button id="cancel-climb-button" class="cancel-climb-button" type="button" hidden>Cancel climb</button>

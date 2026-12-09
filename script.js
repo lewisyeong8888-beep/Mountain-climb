@@ -10,8 +10,6 @@ const BREAK_INTERVAL_HOURS_KEY = "mountain-climb-break-interval-hours";
 const BREAKS_ENABLED_KEY = "mountain-climb-breaks-enabled";
 const STREAK_KEY = "mountain-climb-streak";
 const SESSION_PROGRESS_KEY = "mountain-climb-session-progress";
-const SOUND_VOLUME_KEY = "mountain-climb-sound-volume";
-const SOUNDS_MUTED_KEY = "mountain-climb-sounds-muted";
 const SAVE_FORMAT = "mountain-climb-save";
 const SAVE_VERSION = 1;
 const DAILY_STUDY_GOAL_MS = 10 * 60 * 1000;
@@ -24,7 +22,6 @@ const MAX_BREAK_SECONDS = MAX_TIME_SECONDS;
 const DEFAULT_BREAK_INTERVAL_MINUTES = 10;
 const DEFAULT_BREAK_INTERVAL_SECONDS = 0;
 const DEFAULT_BREAK_INTERVAL_HOURS = 0;
-const DEFAULT_SOUND_VOLUME = 0.65;
 const MAX_BREAK_INTERVAL_MINUTES = 180;
 const MAX_BREAK_INTERVAL_SECONDS = MAX_TIME_SECONDS;
 const MAX_GENERATED_EXTRA_PEAKS = 180;
@@ -80,9 +77,6 @@ const breakIntervalMinutesInput = document.querySelector("#break-interval-minute
 const breakIntervalSecondsInput = document.querySelector("#break-interval-seconds-input");
 const breaksEnabledInput = document.querySelector("#breaks-enabled-input");
 const endBreakButton = document.querySelector("#end-break-button");
-const soundVolumeInput = document.querySelector("#sound-volume-input");
-const soundVolumeValue = document.querySelector("#sound-volume-value");
-const soundsMutedInput = document.querySelector("#sounds-muted-input");
 const currentStreakText = document.querySelector("#current-streak");
 const longestStreakText = document.querySelector("#longest-streak");
 const streakFreezesText = document.querySelector("#streak-freezes");
@@ -353,10 +347,6 @@ let breakIntervalMinutes = DEFAULT_BREAK_INTERVAL_MINUTES;
 let breakIntervalSeconds = DEFAULT_BREAK_INTERVAL_SECONDS;
 let breakIntervalHours = DEFAULT_BREAK_INTERVAL_HOURS;
 let breaksEnabled = true;
-let soundVolume = DEFAULT_SOUND_VOLUME;
-let soundsMuted = false;
-let audioContext = null;
-let studyCompletionChimePlayed = false;
 let sessionLength = 25 * 60 * 1000;
 let remainingTime = sessionLength;
 let lastTickAt = null;
@@ -1460,96 +1450,6 @@ function updateTimer() {
   }
 }
 
-function loadSoundPreferences() {
-  const savedVolumeText = localStorage.getItem(SOUND_VOLUME_KEY);
-  if (savedVolumeText !== null) {
-    const savedVolume = Number(savedVolumeText);
-    if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1) {
-      soundVolume = savedVolume;
-    }
-  }
-  soundsMuted = localStorage.getItem(SOUNDS_MUTED_KEY) === "true";
-  soundVolumeInput.value = String(soundVolume);
-  soundsMutedInput.checked = soundsMuted;
-  soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
-}
-
-function saveSoundPreferences() {
-  const inputVolume = Number(soundVolumeInput.value);
-  soundVolume = Number.isFinite(inputVolume)
-    ? Math.min(1, Math.max(0, inputVolume))
-    : DEFAULT_SOUND_VOLUME;
-  soundsMuted = soundsMutedInput.checked;
-  soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
-  localStorage.setItem(SOUND_VOLUME_KEY, String(soundVolume));
-  localStorage.setItem(SOUNDS_MUTED_KEY, String(soundsMuted));
-  if (!soundsMuted && soundVolume > 0) {
-    prepareChimeAudio();
-  }
-}
-
-function prepareChimeAudio() {
-  if (audioContext === null) {
-    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-    if (typeof AudioContextConstructor !== "function") {
-      console.error("Web Audio is not supported; timer chimes are unavailable.");
-      return;
-    }
-    audioContext = new AudioContextConstructor();
-  }
-
-  if (audioContext.state === "suspended") {
-    audioContext.resume().catch((error) => {
-      console.error("Could not resume timer chime audio.", error);
-    });
-  }
-}
-
-function playChime(type) {
-  if (soundsMuted || soundVolume === 0 || audioContext === null) {
-    return;
-  }
-
-  if (audioContext.state !== "running") {
-    audioContext.resume()
-      .then(() => playChime(type))
-      .catch((error) => {
-        console.error("Could not play timer chime audio.", error);
-      });
-    return;
-  }
-
-  const chime = type === "study"
-    ? {
-      waveform: "sine",
-      notes: [523.25, 659.25, 783.99, 1046.5],
-      spacing: 0.12,
-      duration: 0.38,
-    }
-    : {
-      waveform: "triangle",
-      notes: [783.99, 659.25, 523.25],
-      spacing: 0.16,
-      duration: 0.42,
-    };
-  const startTime = audioContext.currentTime;
-
-  chime.notes.forEach((frequency, index) => {
-    const noteStart = startTime + index * chime.spacing;
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = chime.waveform;
-    oscillator.frequency.setValueAtTime(frequency, noteStart);
-    gain.gain.setValueAtTime(0.0001, noteStart);
-    gain.gain.linearRampToValueAtTime(soundVolume * 0.16, noteStart + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + chime.duration);
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-    oscillator.start(noteStart);
-    oscillator.stop(noteStart + chime.duration);
-  });
-}
-
 function saveBreakDuration() {
   const chosenSeconds = Math.max(
     1,
@@ -1660,10 +1560,6 @@ function stopSession() {
 }
 
 function finishClimb() {
-  if (!studyCompletionChimePlayed) {
-    studyCompletionChimePlayed = true;
-    playChime("study");
-  }
   saveStreakData();
   stopSession();
   const summitPoint = climbRoute[climbRoute.length - 1];
@@ -1706,7 +1602,6 @@ function resumeClimb() {
     return;
   }
 
-  const breakCompleted = Date.now() >= waterBreakEndsAt;
   clearInterval(waterBreakCountdownId);
   clearTimeout(waterBreakTimeoutId);
   waterBreakCountdownId = null;
@@ -1721,9 +1616,6 @@ function resumeClimb() {
   climbStatus.textContent = "";
   lastTickAt = Date.now();
   timerId = setInterval(tick, 250);
-  if (breakCompleted) {
-    playChime("break");
-  }
 }
 
 function startWaterBreak() {
@@ -1790,11 +1682,6 @@ function tick() {
 function startSession() {
   if (timerId !== null || waterBreakEndsAt !== null || isPreparingSession) {
     return;
-  }
-
-  studyCompletionChimePlayed = false;
-  if (!soundsMuted && soundVolume > 0) {
-    prepareChimeAudio();
   }
 
   let startDistance = 0;
@@ -1916,9 +1803,6 @@ breakIntervalHoursInput.addEventListener("change", saveBreakInterval);
 breakIntervalMinutesInput.addEventListener("change", saveBreakInterval);
 breakIntervalSecondsInput.addEventListener("change", saveBreakInterval);
 breaksEnabledInput.addEventListener("change", saveBreaksEnabled);
-soundVolumeInput.addEventListener("input", saveSoundPreferences);
-soundsMutedInput.addEventListener("change", saveSoundPreferences);
-
 skinButtons.forEach((button) => {
   button.addEventListener("click", () => selectSkin(button.dataset.skin));
 });
@@ -2328,7 +2212,6 @@ if (savedBreaksEnabledText === "false") {
   breaksEnabled = false;
 }
 breaksEnabledInput.checked = breaksEnabled;
-loadSoundPreferences();
 
 if (savedSessionProgress !== null) {
   sessionLength = savedSessionProgress.sessionLength;

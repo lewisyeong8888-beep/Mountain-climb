@@ -549,56 +549,6 @@ main {
   text-align: left;
 }
 
-.sound-settings {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 6px 8px;
-  border: 1px solid rgba(38, 89, 132, 0.2);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.24);
-  text-align: left;
-}
-
-.sound-volume-label {
-  display: flex;
-  grid-column: 1 / -1;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.sound-settings input[type="range"] {
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  accent-color: #0e7490;
-}
-
-.sound-mute-toggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.sound-mute-toggle input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: #0e7490;
-}
-
-.sound-settings input:focus-visible {
-  outline: 3px solid rgba(14, 116, 144, 0.45);
-  outline-offset: 2px;
-}
-
 .break-toggle {
   display: flex;
   grid-column: 1 / -1;
@@ -762,7 +712,6 @@ main {
 .timer-card > .climb-status,
 .timer-card > .time-fields,
 .timer-card > .break-settings,
-.timer-card > .sound-settings,
 .timer-card > #start-button,
 .timer-card > #cancel-climb-button,
 .timer-card > #end-break-button {
